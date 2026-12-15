@@ -7,9 +7,6 @@ S=json.load(open("state.json")) if os.path.exists("state.json") else {"posted":[
 done={x["file_id"] for x in S.get("posted",[])}
 c=sa.Credentials.from_service_account_info(json.loads(os.environ["GOOGLE_SA_JSON"]),scopes=["https://www.googleapis.com/auth/drive.readonly"])
 dr=build("drive","v3",credentials=c,cache_discovery=False)
-fs_all=dr.files().list(q=f"'{F}' in parents and trashed=false",fields="files(id,name,mimeType)",pageSize=1000).execute().get("files",[])
-print("all children:",len(fs_all))
-for x in fs_all[:10]: print("child:",x["name"],"|",x["mimeType"])
 q=f"'{F}' in parents and trashed=false and mimeType='video/mp4'"
 fs=dr.files().list(q=q,fields="files(id,name,modifiedTime)",pageSize=1000).execute().get("files",[])
 print("videos in folder:",len(fs))
@@ -26,9 +23,13 @@ with tempfile.TemporaryDirectory() as t:
     p=os.path.join(t,os.path.basename(v["name"]));md=M(open(p,"wb"),dr.files().get_media(fileId=v["id"]));ok=False
     while not ok:_,ok=md.next_chunk()
     cc=requests.get(f"{B}/api/v1/oauth-clients/local").json()
-    r=requests.post(f"{B}/api/v1/users/token",data={"client_id":cc["client_id"],"client_secret":cc["client_secret"],"grant_type":"password","username":U,"password":P,"response_type":"code"})
-    print("token status:",r.status_code,r.text[:1000])
-    r.raise_for_status();tok=r.json()["access_token"]
+    tok=None
+    for u in [U,"tradicaoagro2@gmail.com","tradicaoagro2"]:
+        r=requests.post(f"{B}/api/v1/users/token",data={"client_id":cc["client_id"],"client_secret":cc["client_secret"],"grant_type":"password","username":u,"password":P,"response_type":"code"})
+        print("try user:",u,"status:",r.status_code,r.text[:300])
+        if r.ok:
+            tok=r.json()["access_token"];print("login ok:",u);break
+    if not tok: raise SystemExit("AITV login failed for all usernames")
     with open(p,"rb") as fh:
         r=requests.post(f"{B}/api/v1/videos/upload",headers={"Authorization":f"Bearer {tok}"},files={"videofile":(os.path.basename(p),fh,"video/mp4")},data={"name":v["name"][:120],"description":D,"privacy":"1","commentsEnabled":"true"},timeout=600)
     r.raise_for_status();vid=r.json()["id"]
