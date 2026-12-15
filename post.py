@@ -26,7 +26,9 @@ with tempfile.TemporaryDirectory() as t:
     p=os.path.join(t,os.path.basename(v["name"]));md=M(open(p,"wb"),dr.files().get_media(fileId=v["id"]));ok=False
     while not ok:_,ok=md.next_chunk()
     cc=requests.get(f"{B}/api/v1/oauth-clients/local").json()
-    r=requests.post(f"{B}/api/v1/users/token",data={"client_id":cc["client_id"],"client_secret":cc["client_secret"],"grant_type":"password","username":U,"password":P,"response_type":"code"});r.raise_for_status();tok=r.json()["access_token"]
+    r=requests.post(f"{B}/api/v1/users/token",data={"client_id":cc["client_id"],"client_secret":cc["client_secret"],"grant_type":"password","username":U,"password":P,"response_type":"code"})
+    print("token status:",r.status_code,r.text[:1000])
+    r.raise_for_status();tok=r.json()["access_token"]
     with open(p,"rb") as fh:
         r=requests.post(f"{B}/api/v1/videos/upload",headers={"Authorization":f"Bearer {tok}"},files={"videofile":(os.path.basename(p),fh,"video/mp4")},data={"name":v["name"][:120],"description":D,"privacy":"1","commentsEnabled":"true"},timeout=600)
     r.raise_for_status();vid=r.json()["id"]
