@@ -1,1 +1,3 @@
-requests==2.32.3google-api-python-client==2.149.0google-auth==2.41.0
+requests==2.32.3
+google-api-python-client==2.149.0
+google-auth==2.41.0
